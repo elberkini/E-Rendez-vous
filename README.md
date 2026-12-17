@@ -60,94 +60,99 @@ L’interface est disponible en arabe (langue principale) et en français, avec 
 ├── package.json                          # Scripts et dépendances de développement/test
 ├── package-lock.json                     # Verrouillage des versions de dépendances
 └── README.md
+```
 
-Prérequis
-Node.js (version 22 LTS ou 24 recommandée) et npm.
+## Prérequis
 
-Un projet Supabase (PostgreSQL) avec prise en charge de pg_cron pour la mise à jour automatique des statuts.
+- Node.js (version 22 LTS ou 24 recommandée) et npm.
+- Un projet Supabase (PostgreSQL) avec prise en charge de `pg_cron` pour la mise à jour automatique des statuts.
+- Un serveur web statique local pour la prévisualisation (par exemple l’extension Live Server dans VS Code ou `npx serve`).
 
-Un serveur web statique local pour la prévisualisation (par exemple l’extension Live Server dans VS Code ou npx serve).
+## Installation et exécution locale
 
-Installation et exécution locale
 À la racine du dépôt :
 
-Bash
+```bash
 npm ci
 npm test
 npm run lint
+```
+
 Pour lancer le portail en local sans serveur backend :
 
-Avec VS Code : ouvrir appointment-booking/appointment-booking/index.html via Live Server.
+- **Avec VS Code** : ouvrir `appointment-booking/appointment-booking/index.html` via Live Server.
+- **Avec Node / npx** :
 
-Avec Node / npx :
-
-Bash
+```bash
 npx serve appointment-booking/appointment-booking -l 8000
-Ouvrez ensuite http://localhost:8000.
+```
 
-Note : Le chargement du SDK Supabase et des polices Google Fonts nécessite un accès Internet. Les tests automatisés utilisent des mocks/réponses simulées et s’exécutent hors ligne sans identifiants Supabase.
+Ouvrez ensuite <http://localhost:8000>.
 
-Configuration Supabase
-1. Initialisation de la base de données
-Nouvelle base de données :
+> **Note :** le chargement du SDK Supabase et des polices Google Fonts nécessite un accès Internet. Les tests automatisés utilisent des mocks/réponses simulées et s’exécutent hors ligne sans identifiants Supabase.
 
-Créer un projet sur Supabase.
+## Configuration Supabase
 
-Ouvrir le SQL Editor et exécuter appointment-booking/appointment-booking/schema.sql (tables, fonctions RPC, politiques RLS, services initiaux et créneaux de départ).
+### 1. Initialisation de la base de données
 
-Exécuter ensuite une seule fois appointment-booking/appointment-booking/security-hardening.sql afin d’appliquer les renforcements de sécurité et planifier la tâche pg_cron.
+**Nouvelle base de données :**
 
-Vérifier que l’extension pg_cron est active et que le job update-booking-statuses est bien planifié.
+1. Créer un projet sur Supabase.
+2. Ouvrir le SQL Editor et exécuter `appointment-booking/appointment-booking/schema.sql` (tables, fonctions RPC, politiques RLS, services initiaux et créneaux de départ).
+3. Exécuter ensuite une seule fois `appointment-booking/appointment-booking/security-hardening.sql` afin d’appliquer les renforcements de sécurité et planifier la tâche `pg_cron`.
+4. Vérifier que l’extension `pg_cron` est active et que le job `update-booking-statuses` est bien planifié.
 
-Base de données existante :
+**Base de données existante :**
 
-Effectuer une sauvegarde complète et analyser les scripts avant exécution. security-hardening.sql est conçu pour préserver les données existantes ; éviter de réexécuter schema.sql sans contrôle préalable car il inclut des insertions initiales.
+Effectuer une sauvegarde complète et analyser les scripts avant exécution. `security-hardening.sql` est conçu pour préserver les données existantes ; éviter de réexécuter `schema.sql` sans contrôle préalable, car il inclut des insertions initiales.
 
-2. Comptes agents et administrateurs
+### 2. Comptes agents et administrateurs
+
 L’inscription publique étant désactivée :
 
-Créer l’utilisateur dans Supabase → Authentication → Users.
+1. Créer l’utilisateur dans **Supabase → Authentication → Users**.
+2. Insérer la ligne correspondante dans `public.staff` avec l’UUID de l’utilisateur.
 
-Insérer la ligne correspondante dans public.staff avec l’UUID de l’utilisateur.
+Pour créer le premier compte `super_admin` depuis le SQL Editor :
 
-Pour créer le premier compte super_admin depuis le SQL Editor :
-
-SQL
+```sql
 insert into public.staff (id, full_name, role, service_id, is_active)
 values ('<AUTH_USER_UUID>', '<NOM_ADMIN>', 'super_admin', null, true);
-Une fois connecté à admin.html, le super_admin peut gérer les autres agents, rôles et services.
+```
 
-3. Configuration du client front-end
-Mettre à jour l’URL du projet et la clé publique anon dans appointment-booking/appointment-booking/js/supabaseClient.js avant toute mise en ligne :
+Une fois connecté à `admin.html`, le `super_admin` peut gérer les autres agents, rôles et services.
 
-La clé anon est publique côté navigateur et repose sur les politiques RLS pour restreindre l’accès aux données.
+### 3. Configuration du client front-end
 
-Ne jamais exposer de clé service_role, mot de passe base de données ou secret serveur dans le code HTML/JS ni dans le dépôt.
+Mettre à jour l’URL du projet et la clé publique `anon` dans `appointment-booking/appointment-booking/js/supabaseClient.js` avant toute mise en ligne.
 
-Le pipeline CI ne requiert aucun secret Supabase.
+- La clé `anon` est publique côté navigateur et repose sur les politiques RLS pour restreindre l’accès aux données.
+- Ne jamais exposer de clé `service_role`, mot de passe de base de données ou secret serveur dans le code HTML/JS ni dans le dépôt.
+- Le pipeline CI ne requiert aucun secret Supabase.
 
-Architecture données et sécurité
-Tables principales :
+## Architecture des données et sécurité
 
-services : services municipaux, horaires, jours ouvrés et modalités d’accès.
+### Tables principales
 
-slots : créneaux horaires et capacités par service.
+- `services` : services municipaux, horaires, jours ouvrés et modalités d’accès.
+- `slots` : créneaux horaires et capacités par service.
+- `bookings` : rendez-vous, coordonnées, statuts et informations de ticket.
+- `staff` : comptes liés à l’authentification Supabase, rôles, service affecté et statut actif.
 
-bookings : rendez-vous, coordonnées, statuts et informations de ticket.
+### Fonctions RPC
 
-staff : comptes liés à l’authentification Supabase, rôles, service affecté et statut actif.
+`get_available_slots`, `book_appointment`, `get_ticket`, `get_staff_context`, `get_staff_bookings_today` et `check_in_booking`.
 
-Fonctions RPC : get_available_slots, book_appointment, get_ticket, get_staff_context, get_staff_bookings_today et check_in_booking.
+### Contrôle d’accès et confidentialité
 
-Contrôle d’accès : les politiques RLS restreignent les agents au périmètre de leur service et réservent l’administration au rôle super_admin. Les créations de réservations passent par RPC plutôt que par un accès direct en écriture sur la table.
+Les politiques RLS restreignent les agents au périmètre de leur service et réservent l’administration au rôle `super_admin`. Les créations de réservations passent par RPC plutôt que par un accès direct en écriture sur la table.
 
-Confidentialité : la consultation d’un ticket exige à la fois son numéro et son secret. Le CIN constitue une donnée personnelle : l’accès au projet Supabase et aux sauvegardes doit être strictement contrôlé.
+La consultation d’un ticket exige à la fois son numéro et son secret. Le CIN constitue une donnée personnelle : l’accès au projet Supabase et aux sauvegardes doit être strictement contrôlé.
 
-Tests, qualité de code et CI
-npm test : exécute la suite de tests sous Node.js avec jsdom (logique front-end, validation, rendu, gestion d’erreurs, syntaxe JS et liens/références locaux).
+## Tests, qualité de code et CI
 
-npm run lint : exécute ESLint selon eslint.config.mjs.
-
-.github/workflows/ci.yml : lance npm ci, npm run lint et npm test (avec cache npm) à chaque push et pull_request.
+- `npm test` : exécute la suite de tests sous Node.js avec jsdom (logique front-end, validation, rendu, gestion d’erreurs, syntaxe JS et liens/références locaux).
+- `npm run lint` : exécute ESLint selon `eslint.config.mjs`.
+- `.github/workflows/ci.yml` : lance `npm ci`, `npm run lint` et `npm test` (avec cache npm) à chaque `push` et `pull_request`.
 
 Les tests unitaires/DOM ne sollicitent pas une instance Supabase distante et ne remplacent pas des tests end-to-end navigateur. Aucun déploiement continu (CD) n’est inclus par défaut ; un workflow dédié peut être ajouté selon la plateforme d’hébergement choisie.
