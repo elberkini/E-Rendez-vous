@@ -1,139 +1,153 @@
 # Portail de prise de rendez-vous — Commune urbaine de Guercif
 
-Application web statique en HTML, CSS et JavaScript pour consulter les services municipaux et réserver des créneaux. Supabase fournit l’authentification, la base PostgreSQL, les règles d’accès et les fonctions métier.
+Application web statique (HTML, CSS et JavaScript natif) permettant aux citoyens de consulter les services municipaux et de réserver un créneau de rendez-vous. **Supabase** assure l’authentification, la base de données PostgreSQL, le contrôle d’accès (RLS) et les fonctions métier côté base.
 
-L’interface est principalement en arabe et propose une traduction française. Le site ne contient pas de serveur applicatif Node.js : Node est utilisé pour les tests, ESLint et GitHub Actions.
+L’interface est disponible en arabe (langue principale) et en français, avec mémorisation de la langue choisie dans le navigateur. Aucun serveur applicatif Node.js n’est requis en production : Node.js est utilisé uniquement pour les tests automatisés, le linting (ESLint) et l’intégration continue (GitHub Actions).
+
+---
 
 ## Fonctionnalités
 
-- **Accueil et services** : présentation du portail et distinction entre services avec réservation et accès direct.
-- **Réservation publique** : sélection du service, de la date et d’un créneau; vérification du nom et du CIN; création d’un ticket consultable et imprimable.
-- **Disponibilités** : jours et horaires de travail configurables; capacité par créneau (5 par défaut, de 1 à 100).
-- **Espace agent** : consultation des rendez-vous du jour de son service, recherche, filtrage par statut et enregistrement des présences.
-- **Administration** : statistiques, gestion des services et des créneaux, gestion des comptes agents et des rôles.
-- **Inscription agent** : la page existe, mais l’inscription publique est désactivée; les comptes sont créés par l’administration.
-- **Langues** : arabe et français; la préférence est mémorisée dans le navigateur.
+- **Accueil et services** : présentation du portail et distinction claire entre les services soumis à réservation et ceux accessibles directement.
+- **Réservation publique** : choix du service, de la date et du créneau horaire ; vérification de l’identité (nom et CIN) ; génération d’un ticket consultable et imprimable.
+- **Gestion des disponibilités** : configuration des jours et horaires ouvrés, ainsi que de la capacité par créneau (5 par défaut, modifiable de 1 à 100).
+- **Espace agent** : consultation des rendez-vous du jour rattachés au service de l’agent, recherche, filtrage par statut et validation de présence (`check-in`).
+- **Administration** : indicateurs/statistiques, gestion des services et des créneaux, gestion des comptes agents et des rôles.
+- **Inscription agent** : interface présente, mais l’inscription publique est désactivée ; les comptes sont créés et rattachés par l’administration.
+- **Internationalisation (AR / FR)** : bascule arabe/français enregistrée localement dans le navigateur.
 
-### Statuts et règles de réservation
+### Règles métier et cycle de vie des réservations
 
-- Une réservation réussie reçoit un numéro de ticket et un secret de consultation.
-- La fonction PostgreSQL `book_appointment` réserve le créneau dans une transaction et utilise un verrou consultatif pour éviter les dépassements de capacité en cas de demandes simultanées.
-- Une réservation confirmée passe à `late` après 20 minutes de retard.
-- Les réservations `confirmed` ou `late` passent à `cancelled` après une heure; les statuts sont mis à jour par une tâche `pg_cron` planifiée chaque minute.
-- Les agents ne voient que les rendez-vous de leur service pour la journée courante. Le CIN est masqué dans les vues qui le permettent.
+- Chaque réservation validée génère un **numéro de ticket** et un **secret de consultation** requis pour consulter le ticket.
+- La fonction PostgreSQL `book_appointment` exécute la réservation dans une transaction et applique un verrou consultatif (`advisory lock`) afin d’éviter tout dépassement de capacité en cas d’accès concurrents.
+- Une réservation confirmée passe automatiquement au statut `late` après 20 minutes de retard.
+- Les réservations `confirmed` ou `late` passent à `cancelled` après une heure via une tâche `pg_cron` exécutée chaque minute.
+- Les agents n’accèdent qu’aux rendez-vous de leur propre service pour la journée en cours, avec masquage du CIN lorsque les vues le prévoient.
+
+---
 
 ## Structure du dépôt
 
 ```text
 .
-├── .github/workflows/ci.yml       # CI sur push et pull request
+├── .github/workflows/ci.yml              # Pipeline CI (push et pull request)
 ├── appointment-booking/
 │   └── appointment-booking/
-│       ├── index.html             # Accueil
-│       ├── services.html          # Liste des services
-│       ├── booking.html           # Formulaire de réservation
-│       ├── ticket.html            # Consultation et impression du ticket
-│       ├── staff-login.html       # Connexion agents et administrateurs
-│       ├── staff-signup.html      # Inscription désactivée
-│       ├── staff.html             # Espace agent
-│       ├── admin.html             # Tableau de bord administrateur
-│       ├── css/style.css
-│       ├── assets/                # Images du site
+│       ├── index.html                    # Page d’accueil
+│       ├── services.html                 # Catalogue des services municipaux
+│       ├── booking.html                  # Formulaire de réservation
+│       ├── ticket.html                   # Consultation et impression du ticket
+│       ├── staff-login.html              # Connexion agents et administrateurs
+│       ├── staff-signup.html             # Page d’inscription (accès public désactivé)
+│       ├── staff.html                    # Tableau de bord agent
+│       ├── admin.html                    # Tableau de bord administrateur
+│       ├── css/style.css                 # Feuille de styles principale
+│       ├── assets/                       # Ressources visuelles
 │       ├── js/
-│       │   ├── i18n.js
-│       │   ├── supabaseClient.js
-│       │   ├── services.js
-│       │   ├── booking.js
-│       │   ├── ticket.js
-│       │   ├── auth.js
-│       │   ├── staff.js
-│       │   ├── staff-signup.js
-│       │   └── admin.js
-│       ├── tests/                 # Tests Node.js et jsdom
-│       ├── schema.sql             # Schéma, fonctions, RLS et données initiales
-│       └── security-hardening.sql # Migration de sécurité et planification pg_cron
-├── eslint.config.mjs
-├── package.json
-├── package-lock.json
+│       │   ├── i18n.js                   # Gestion des traductions AR / FR
+│       │   ├── supabaseClient.js         # Initialisation du client Supabase
+│       │   ├── services.js               # Logique d’affichage des services
+│       │   ├── booking.js                # Logique de réservation et créneaux
+│       │   ├── ticket.js                 # Consultation et impression de ticket
+│       │   ├── auth.js                   # Authentification et contexte session
+│       │   ├── staff.js                  # Gestion des rendez-vous côté agent
+│       │   ├── staff-signup.js           # Comportement de la page inscription
+│       │   └── admin.js                  # Gestion administrative
+│       ├── tests/                        # Suite de tests unitaires et DOM (Node + jsdom)
+│       ├── schema.sql                    # Schéma, RPC, RLS et données initiales
+│       └── security-hardening.sql        # Durcissement sécurité et job pg_cron
+├── eslint.config.mjs                     # Configuration ESLint (flat config)
+├── package.json                          # Scripts et dépendances de développement/test
+├── package-lock.json                     # Verrouillage des versions de dépendances
 └── README.md
-```
 
-## Prérequis
+Prérequis
+Node.js (version 22 LTS ou 24 recommandée) et npm.
 
-- Node.js compatible avec les dépendances du projet (Node 22 récent ou Node 24).
-- npm.
-- Un projet Supabase avec PostgreSQL et l’extension `pg_cron` disponible pour les changements automatiques de statut.
-- Python 3 uniquement si vous utilisez le serveur HTTP local indiqué ci-dessous.
+Un projet Supabase (PostgreSQL) avec prise en charge de pg_cron pour la mise à jour automatique des statuts.
 
-## Installation et lancement local
+Un serveur web statique local pour la prévisualisation (par exemple l’extension Live Server dans VS Code ou npx serve).
 
+Installation et exécution locale
 À la racine du dépôt :
 
-```sh
+Bash
 npm ci
 npm test
 npm run lint
-```
+Pour lancer le portail en local sans serveur backend :
 
-Pour ouvrir le site localement depuis PowerShell ou un terminal :
+Avec VS Code : ouvrir appointment-booking/appointment-booking/index.html via Live Server.
 
-```sh
-python -m http.server 8000 --directory appointment-booking/appointment-booking
-```
+Avec Node / npx :
 
-Ouvrez ensuite <http://localhost:8000>. Si `python` n’est pas reconnu sous Windows, essayez `py -m http.server 8000 --directory appointment-booking/appointment-booking`.
+Bash
+npx serve appointment-booking/appointment-booking -l 8000
+Ouvrez ensuite http://localhost:8000.
 
-Le site dépend du CDN Supabase et de Google Fonts; une connexion Internet est nécessaire pour ces ressources. Les tests, eux, utilisent des réponses Supabase simulées et ne nécessitent pas de compte ni de secrets Supabase.
+Note : Le chargement du SDK Supabase et des polices Google Fonts nécessite un accès Internet. Les tests automatisés utilisent des mocks/réponses simulées et s’exécutent hors ligne sans identifiants Supabase.
 
-## Configuration Supabase
+Configuration Supabase
+1. Initialisation de la base de données
+Nouvelle base de données :
 
-### Base de données
+Créer un projet sur Supabase.
 
-Pour une nouvelle base :
+Ouvrir le SQL Editor et exécuter appointment-booking/appointment-booking/schema.sql (tables, fonctions RPC, politiques RLS, services initiaux et créneaux de départ).
 
-1. Créez un projet Supabase.
-2. Dans **SQL Editor**, exécutez `appointment-booking/appointment-booking/schema.sql` pour créer les tables, les fonctions RPC, les règles RLS, les services initiaux et les premiers créneaux.
-3. Exécutez une fois `appointment-booking/appointment-booking/security-hardening.sql` après le schéma. Ce script applique les protections renforcées et programme la mise à jour des statuts avec `pg_cron`.
-4. Vérifiez dans Supabase que `pg_cron` est disponible et que le job `update-booking-statuses` a été créé.
+Exécuter ensuite une seule fois appointment-booking/appointment-booking/security-hardening.sql afin d’appliquer les renforcements de sécurité et planifier la tâche pg_cron.
 
-Pour une base existante, faites une sauvegarde et examinez le script avant de l’exécuter. `security-hardening.sql` est une migration conçue pour conserver les données existantes; ne relancez pas `schema.sql` sans vérifier les effets, car il contient aussi des insertions de données initiales.
+Vérifier que l’extension pg_cron est active et que le job update-booking-statuses est bien planifié.
 
-### Comptes agents et administrateurs
+Base de données existante :
 
-L’inscription publique est désactivée. Créez d’abord un utilisateur dans **Supabase → Authentication → Users**, puis associez son UUID à une ligne de `public.staff`.
+Effectuer une sauvegarde complète et analyser les scripts avant exécution. security-hardening.sql est conçu pour préserver les données existantes ; éviter de réexécuter schema.sql sans contrôle préalable car il inclut des insertions initiales.
 
-Pour le premier administrateur, une personne ayant accès au SQL Editor doit créer la première ligne `super_admin`, en remplaçant les valeurs d’exemple :
+2. Comptes agents et administrateurs
+L’inscription publique étant désactivée :
 
-```sql
+Créer l’utilisateur dans Supabase → Authentication → Users.
+
+Insérer la ligne correspondante dans public.staff avec l’UUID de l’utilisateur.
+
+Pour créer le premier compte super_admin depuis le SQL Editor :
+
+SQL
 insert into public.staff (id, full_name, role, service_id, is_active)
 values ('<AUTH_USER_UUID>', '<NOM_ADMIN>', 'super_admin', null, true);
-```
+Une fois connecté à admin.html, le super_admin peut gérer les autres agents, rôles et services.
 
-Une fois connecté à `admin.html`, le super administrateur peut gérer les autres agents et services.
+3. Configuration du client front-end
+Mettre à jour l’URL du projet et la clé publique anon dans appointment-booking/appointment-booking/js/supabaseClient.js avant toute mise en ligne :
 
-### Configuration du client
+La clé anon est publique côté navigateur et repose sur les politiques RLS pour restreindre l’accès aux données.
 
-`appointment-booking/appointment-booking/js/supabaseClient.js` contient l’URL du projet et sa clé publique Supabase `anon`. Remplacez-les par les valeurs de votre projet avant de publier le site.
+Ne jamais exposer de clé service_role, mot de passe base de données ou secret serveur dans le code HTML/JS ni dans le dépôt.
 
-La clé `anon` est utilisée côté navigateur et ne doit pas être considérée comme un secret. L’accès aux données doit rester protégé par les politiques RLS. **Ne placez jamais une clé `service_role`, un mot de passe de base de données ou un autre secret serveur dans les fichiers HTML/JavaScript.** Le workflow CI n’a pas besoin de secrets Supabase.
+Le pipeline CI ne requiert aucun secret Supabase.
 
-## Base de données et sécurité
+Architecture données et sécurité
+Tables principales :
 
-Les principales tables sont :
+services : services municipaux, horaires, jours ouvrés et modalités d’accès.
 
-- `services` : services municipaux, horaires, jours ouvrés et mode d’accès.
-- `slots` : heures et capacité par service.
-- `bookings` : rendez-vous, informations de contact, statut et données de ticket.
-- `staff` : utilisateurs Supabase, rôle, service associé et activation.
+slots : créneaux horaires et capacités par service.
 
-Les opérations principales passent par des fonctions RPC : `get_available_slots`, `book_appointment`, `get_ticket`, `get_staff_context`, `get_staff_bookings_today` et `check_in_booking`. Les règles RLS limitent les agents à leur service et réservent la gestion à `super_admin`. Les écritures publiques de réservations se font par RPC plutôt que par accès direct à la table.
+bookings : rendez-vous, coordonnées, statuts et informations de ticket.
 
-Les numéros de ticket ne suffisent pas seuls pour consulter un rendez-vous : le secret du ticket est aussi requis. Le CIN est une donnée personnelle; protégez l’accès au projet Supabase et aux sauvegardes.
+staff : comptes liés à l’authentification Supabase, rôles, service affecté et statut actif.
 
-## Tests, lint et intégration continue
+Fonctions RPC : get_available_slots, book_appointment, get_ticket, get_staff_context, get_staff_bookings_today et check_in_booking.
 
-- `npm test` lance les tests Node.js avec jsdom : fonctions métier côté interface, validation, rendu, erreurs, syntaxe JavaScript et références locales des pages.
-- `npm run lint` lance ESLint.
-- `.github/workflows/ci.yml` exécute `npm ci`, ESLint et les tests à chaque `push` et `pull_request`, avec cache npm.
+Contrôle d’accès : les politiques RLS restreignent les agents au périmètre de leur service et réservent l’administration au rôle super_admin. Les créations de réservations passent par RPC plutôt que par un accès direct en écriture sur la table.
 
-Ces tests ne contactent pas Supabase et ne sont pas des tests de bout en bout dans un navigateur. Aucun déploiement automatique n’est configuré : il faudra choisir un hébergeur et ajouter un workflow de déploiement séparément si nécessaire.
+Confidentialité : la consultation d’un ticket exige à la fois son numéro et son secret. Le CIN constitue une donnée personnelle : l’accès au projet Supabase et aux sauvegardes doit être strictement contrôlé.
+
+Tests, qualité de code et CI
+npm test : exécute la suite de tests sous Node.js avec jsdom (logique front-end, validation, rendu, gestion d’erreurs, syntaxe JS et liens/références locaux).
+
+npm run lint : exécute ESLint selon eslint.config.mjs.
+
+.github/workflows/ci.yml : lance npm ci, npm run lint et npm test (avec cache npm) à chaque push et pull_request.
+
+Les tests unitaires/DOM ne sollicitent pas une instance Supabase distante et ne remplacent pas des tests end-to-end navigateur. Aucun déploiement continu (CD) n’est inclus par défaut ; un workflow dédié peut être ajouté selon la plateforme d’hébergement choisie.
