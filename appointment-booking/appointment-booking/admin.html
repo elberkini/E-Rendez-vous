@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة السوبر أدمين — الجماعة الحضرية جرسيف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script src="js/i18n.js"></script>
+<header class="site-header">
+  <div class="brand">
+    <img src="assets/logo.jpg" alt="شعار الجماعة الحضرية جرسيف">
+    <div class="titles">
+      <div class="kingdom">المملكة المغربية</div>
+      <div class="commune">الجماعة الحضرية جرسيف</div>
+    </div>
+  </div>
+  <button class="btn-book-header" id="logoutBtn">تسجيل الخروج</button>
+</header>
+
+<main class="page">
+  <div class="dash-header">
+    <h1 style="margin:0;font-size:22px">لوحة التحكم</h1>
+    <div class="who" id="whoText"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="stats">الإحصائيات</button>
+    <button class="tab-btn" data-tab="services">المصالح</button>
+    <button class="tab-btn" data-tab="slots">الأوقات والسعة</button>
+    <button class="tab-btn" data-tab="staff">الموظفون</button>
+  </div>
+
+  <!-- STATS -->
+  <section class="tab-panel" data-panel="stats">
+    <div class="stat-cards" id="statsCards"></div>
+    <table class="data-table">
+      <thead><tr><th>المصلحة</th><th>الإجمالي</th><th>الحضور</th><th>الملغاة</th><th>نسبة الحضور</th></tr></thead>
+      <tbody id="statsTableBody"></tbody>
+    </table>
+  </section>
+
+  <!-- SERVICES -->
+  <section class="tab-panel" data-panel="services" style="display:none">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+      <button class="btn btn-gold" id="addServiceBtn">+ إضافة مصلحة</button>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>المصلحة</th><th>نوع الدخول</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="servicesBody"></tbody>
+    </table>
+  </section>
+
+  <!-- SLOTS -->
+  <section class="tab-panel" data-panel="slots" style="display:none">
+    <div class="field" style="max-width:340px">
+      <label>اختر المصلحة</label>
+      <select id="slotServiceSelect"></select>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div class="field" style="margin-bottom:0"><label>وقت جديد</label><input type="time" id="newSlotTime"></div>
+        <div class="field" style="margin-bottom:0"><label>السعة</label><input type="number" id="newSlotCapacity" value="5" min="1" style="width:90px"></div>
+        <button class="btn btn-primary" id="addSlotBtn">إضافة وقت</button>
+      </div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>الوقت</th><th>السعة القصوى</th><th>إجراءات</th></tr></thead>
+      <tbody id="slotsBody"></tbody>
+    </table>
+  </section>
+
+  <!-- STAFF -->
+  <section class="tab-panel" data-panel="staff" style="display:none">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+      <button class="btn btn-gold" id="addStaffBtn">+ إضافة موظف</button>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>الاسم</th><th>الدور</th><th>المصلحة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="staffBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabaseClient.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

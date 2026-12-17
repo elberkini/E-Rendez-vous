@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حجز موعد — الجماعة الحضرية جرسيف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<script src="js/i18n.js"></script>
+<main class="page-narrow">
+  <div class="card">
+    <div class="breadcrumb">الجماعة الحضرية جرسيف</div>
+    <h1>حجز موعد</h1>
+    <p class="subtitle">يرجى إدخال معلوماتكم للحصول على تذكرة الموعد.</p>
+
+    <div class="field">
+      <label>المصلحة</label>
+      <select id="serviceSelect"><option value="">جاري التحميل...</option></select>
+    </div>
+
+    <div class="field">
+      <label>الاسم الكامل</label>
+      <input id="fullName" type="text" placeholder="الاسم الكامل">
+    </div>
+
+    <div class="field">
+      <label>رقم البطاقة الوطنية (CIN)</label>
+      <input id="cin" type="text" placeholder="رقم البطاقة الوطنية">
+    </div>
+
+    <div class="field">
+      <label>اليوم</label>
+      <input id="dateInput" type="date">
+      <div class="hint" id="dateHint"></div>
+    </div>
+
+    <div id="slotsWrap" style="display:none">
+      <div class="field">
+        <label>الوقت المتاح</label>
+        <div class="slots-grid" id="slotsGrid"></div>
+      </div>
+    </div>
+
+    <div class="hint" id="formError"></div>
+    <button class="btn btn-primary btn-block" id="submitBtn">احجز موعدًا</button>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabaseClient.js"></script>
+<script src="js/booking.js"></script>
+</body>
+</html>
