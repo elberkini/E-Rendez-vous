@@ -137,6 +137,12 @@ background-position:center;
   padding:40px 20px;
 }
 .hero-content{ max-width:760px; } 
+.hero-actions{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:12px;
+}
 .hero .eyebrow{
   display:inline-block;
   background:rgba(255,255,255,.12);

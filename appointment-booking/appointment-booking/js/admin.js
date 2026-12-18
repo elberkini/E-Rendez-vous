@@ -388,14 +388,22 @@ async function approvePendingStaff(id, serviceId) {
     return alert(adminLocalized("يرجى اختيار مصلحة تتطلب الحجز.", "Veuillez choisir un service qui nécessite une réservation."));
   }
 
-  const { error } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from("staff")
     .update({ is_active: true, service_id: serviceId })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
-  if (error) {
-    console.error("Could not approve staff signup:", error);
-    return alert(adminLocalized("تعذر تفعيل الحساب. حاول مرة أخرى.", "Impossible d'activer le compte. Veuillez réessayer."));
+  if (error || !data?.length) {
+    console.error("Could not approve staff signup:", error || "No staff row was updated.");
+    return alert(adminLocalized(
+      error
+        ? "تعذر تفعيل الحساب. حاول مرة أخرى."
+        : "لم يتم العثور على الحساب أو لا تملك صلاحية تفعيله.",
+      error
+        ? "Impossible d'activer le compte. Veuillez réessayer."
+        : "Compte introuvable ou vous n’avez pas l’autorisation de l’activer.",
+    ));
   }
 
   await refreshAll();

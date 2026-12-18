@@ -109,3 +109,23 @@ test("signup classifies duplicate email, weak password, network and unexpected e
   assert.match(page.dom.window.document.getElementById("signupMessage").textContent, /Impossible de créer le compte/);
   assert.equal(page.dom.window.document.getElementById("signupBtn").disabled, false);
 });
+
+test("signup explains when Supabase rate-limits registration", async (t) => {
+  const { page, submit } = await setup(t, {
+    rpc: {
+      signUp: () => ({
+        data: null,
+        error: { status: 429, message: "Too many requests" },
+      }),
+    },
+  });
+  page.dom.window.document.documentElement.lang = "fr";
+  fillForm(page);
+
+  await submit({ preventDefault() {} });
+
+  assert.match(
+    page.dom.window.document.getElementById("signupMessage").textContent,
+    /limite de tentatives.*Attendez avant de réessayer.*administrateur Supabase/,
+  );
+});

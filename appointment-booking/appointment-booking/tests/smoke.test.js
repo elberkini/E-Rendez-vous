@@ -58,3 +58,11 @@ test("HTML pages reference existing local resources and pages", () => {
     }
   }
 });
+
+test("home hero links to the staff and administration login page", () => {
+  const html = fs.readFileSync(path.join(projectDir, "index.html"), "utf8");
+  const heroLink = html.match(/<a href="staff-login\.html" class="btn btn-gold">([^<]+)<\/a>/);
+
+  assert.ok(heroLink, "expected a staff login button in the home hero");
+  assert.match(heroLink[1], /الدخول إلى الفضاء الإداري/);
+});

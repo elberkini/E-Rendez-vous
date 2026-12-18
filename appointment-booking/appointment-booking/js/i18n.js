@@ -19,6 +19,7 @@
     ["الجماعة الحضرية جرسيف تضع بين يديكم منصة رقمية متكاملة لحجز مواعيدكم", "La Commune urbaine de Guercif met à votre disposition une plateforme numérique complète pour prendre vos rendez-vous"],
     ["الإدارية بكل سهولة ويسر دون الحاجة إلى الانتظار", "administratifs facilement et sans attente"],
     ["اضغط هنا لاختيار المصلحة وحجز الموعد", "Cliquez ici pour choisir un service et prendre rendez-vous"],
+    ["الدخول إلى الفضاء الإداري", "Accéder à l’espace administratif"],
     ["خدمة رقمية", "Service numérique"],
     ["مصالح متاحة", "Services disponibles"],
     ["المملكة المغربية", "Royaume du Maroc"],

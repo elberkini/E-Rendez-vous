@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) {
         console.error("Signup error:", {
+          status: error.status || null,
           message: error.message || null,
           code: error.code || null,
           details: error.details || null,
@@ -63,6 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showMessage("success");
     } catch (error) {
       console.error("Unexpected signup error:", {
+        status: error?.status || null,
         message: error?.message || String(error),
         code: error?.code || null,
         details: error?.details || null,
@@ -86,6 +88,10 @@ document.addEventListener("DOMContentLoaded", () => {
       weakPassword: ["يجب أن تتكون كلمة السر من 8 أحرف على الأقل.", "Le mot de passe doit contenir au moins 8 caractères."],
       passwordMismatch: ["كلمتا السر غير متطابقتين.", "Les mots de passe ne correspondent pas."],
       emailExists: ["هذا البريد الإلكتروني مستخدم بالفعل.", "Cette adresse e-mail est déjà utilisée."],
+      rateLimit: [
+        "تم تجاوز الحد المسموح لمحاولات إنشاء الحساب. انتظر قليلًا قبل إعادة المحاولة، وإذا استمرت المشكلة فتواصل مع مسؤول Supabase.",
+        "La limite de tentatives de création de compte est atteinte. Attendez avant de réessayer ; si le problème persiste, contactez l’administrateur Supabase.",
+      ],
       network: ["تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى.", "Impossible de contacter le serveur. Vérifiez votre connexion Internet et réessayez."],
       generic: ["تعذر إنشاء الحساب. حاول مرة أخرى.", "Impossible de créer le compte. Veuillez réessayer."],
     }[type];
@@ -103,6 +109,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function classifySignupError(error) {
     const description = `${error?.code || ""} ${error?.message || ""}`.toLowerCase();
+    if (
+      error?.status === 429
+      || /over_email_send_rate_limit|rate.?limit|too many requests/.test(description)
+    ) {
+      return "rateLimit";
+    }
     if (/already registered|already exists|email.*(used|exists)|user_already_exists/.test(description)) {
       return "emailExists";
     }

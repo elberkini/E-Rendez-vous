@@ -254,6 +254,12 @@ test("pending staff requests are escaped, approved with a required service, and 
         staff({ id: "active-1", is_active: true }),
       ],
     },
+    rpc: {
+      reject_pending_staff_signup: ({ p_staff_id }, store) => {
+        store.staff = store.staff.filter((row) => row.id !== p_staff_id);
+        return { data: true, error: null };
+      },
+    },
   });
   const win = page.dom.window;
 
@@ -284,4 +290,35 @@ test("pending staff requests are escaped, approved with a required service, and 
   await waitForDom();
   assert.equal(supabase.store.staff.some((row) => row.id === "pending-2"), false);
   assert.match(tbody.textContent, /لا توجد طلبات تفعيل معلّقة/);
+});
+
+test("pending staff approval reports when the database updates no row", async (t) => {
+  const { page } = setup(t, {
+    tables: {
+      services: [service()],
+      staff: [{
+        id: "pending-1",
+        full_name: "Waiting Agent",
+        role: "staff",
+        is_active: false,
+        service_id: null,
+      }],
+    },
+    queryResponder: (call) => {
+      if (call.table === "staff" && call.action === "update") {
+        return { data: [], error: null };
+      }
+      return null;
+    },
+  });
+  const tbody = page.dom.window.document.getElementById("pendingStaffBody");
+
+  await page.get("refreshAll")();
+  page.get("renderPendingStaffTab")();
+  tbody.querySelector(".pending-service-select").value = "s1";
+  tbody.querySelector("[data-approve-pending]").click();
+  await waitForDom();
+
+  assert.match(page.alerts.pop(), /لم يتم العثور على الحساب/);
+  assert.match(tbody.textContent, /Waiting Agent/);
 });
