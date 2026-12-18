@@ -13,7 +13,7 @@ L’interface est disponible en arabe (langue principale) et en français, avec 
 - **Gestion des disponibilités** : configuration des jours et horaires ouvrés, ainsi que de la capacité par créneau (5 par défaut, modifiable de 1 à 100).
 - **Espace agent** : consultation des rendez-vous du jour rattachés au service de l’agent, recherche, filtrage par statut et validation de présence (`check-in`).
 - **Administration** : indicateurs/statistiques, gestion des services et des créneaux, gestion des comptes agents et des rôles.
-- **Inscription agent** : interface présente, mais l’inscription publique est désactivée ; les comptes sont créés et rattachés par l’administration.
+- **Inscription agent** : un agent peut créer un compte; il reste inactif jusqu’à son activation et son rattachement à un service par le super administrateur.
 - **Internationalisation (AR / FR)** : bascule arabe/français enregistrée localement dans le navigateur.
 
 ### Règles métier et cycle de vie des réservations
@@ -38,7 +38,7 @@ L’interface est disponible en arabe (langue principale) et en français, avec 
 │       ├── booking.html                  # Formulaire de réservation
 │       ├── ticket.html                   # Consultation et impression du ticket
 │       ├── staff-login.html              # Connexion agents et administrateurs
-│       ├── staff-signup.html             # Page d’inscription (accès public désactivé)
+│       ├── staff-signup.html             # Demande publique de création de compte agent
 │       ├── staff.html                    # Tableau de bord agent
 │       ├── admin.html                    # Tableau de bord administrateur
 │       ├── css/style.css                 # Feuille de styles principale
@@ -55,7 +55,8 @@ L’interface est disponible en arabe (langue principale) et en français, avec 
 │       │   └── admin.js                  # Gestion administrative
 │       ├── tests/                        # Suite de tests unitaires et DOM (Node + jsdom)
 │       ├── schema.sql                    # Schéma, RPC, RLS et données initiales
-│       └── security-hardening.sql        # Durcissement sécurité et job pg_cron
+│       ├── security-hardening.sql        # Durcissement sécurité et job pg_cron
+│       └── signup-approval.sql           # Création des profils agents en attente
 ├── eslint.config.mjs                     # Configuration ESLint (flat config)
 ├── package.json                          # Scripts et dépendances de développement/test
 ├── package-lock.json                     # Verrouillage des versions de dépendances
@@ -100,7 +101,8 @@ Ouvrez ensuite <http://localhost:8000>.
 1. Créer un projet sur Supabase.
 2. Ouvrir le SQL Editor et exécuter `appointment-booking/appointment-booking/schema.sql` (tables, fonctions RPC, politiques RLS, services initiaux et créneaux de départ).
 3. Exécuter ensuite une seule fois `appointment-booking/appointment-booking/security-hardening.sql` afin d’appliquer les renforcements de sécurité et planifier la tâche `pg_cron`.
-4. Vérifier que l’extension `pg_cron` est active et que le job `update-booking-statuses` est bien planifié.
+4. Exécuter `appointment-booking/appointment-booking/signup-approval.sql` pour autoriser les inscriptions en attente et créer le trigger d’approbation.
+5. Vérifier que l’extension `pg_cron` est active et que le job `update-booking-statuses` est bien planifié.
 
 **Base de données existante :**
 
@@ -108,10 +110,9 @@ Effectuer une sauvegarde complète et analyser les scripts avant exécution. `se
 
 ### 2. Comptes agents et administrateurs
 
-L’inscription publique étant désactivée :
+Les agents peuvent demander un compte depuis `staff-signup.html`. Le trigger créé par `signup-approval.sql` ajoute leur profil dans `public.staff` avec le rôle `staff`, sans service et inactif. Ils ne peuvent pas accéder à l’espace agent tant qu’un super administrateur ne les a pas activés et affectés à un service.
 
-1. Créer l’utilisateur dans **Supabase → Authentication → Users**.
-2. Insérer la ligne correspondante dans `public.staff` avec l’UUID de l’utilisateur.
+Pour créer manuellement un compte agent, créer son utilisateur dans **Supabase → Authentication → Users**, puis insérer une ligne correspondante dans `public.staff`.
 
 Pour créer le premier compte `super_admin` depuis le SQL Editor :
 

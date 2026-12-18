@@ -52,9 +52,12 @@ document.addEventListener("DOMContentLoaded", () => {
           resetBtn();
           return;
         }
-        if (!staff) {
+        if (!staff || !staff.is_active || (staff.role === "staff" && !staff.service_id)) {
           await supabaseClient.auth.signOut();
-          showError("حسابك غير مسجل في قائمة الموظفين.");
+          showError(
+            "حسابك في انتظار التفعيل من قبل الإدارة.",
+            "Votre compte est en attente d'activation par l'administration.",
+          );
           resetBtn();
           return;
         }
@@ -62,8 +65,12 @@ document.addEventListener("DOMContentLoaded", () => {
         // 3. التوجيه المباشر بناءً على دور المستخدم
         if (staff.role === "super_admin") {
           location.href = "admin.html";
-        } else {
+        } else if (staff.role === "staff" && staff.service_id) {
           location.href = "staff.html";
+        } else {
+          await supabaseClient.auth.signOut();
+          showError("لا يملك هذا الحساب صلاحية الدخول.", "Ce compte n'est pas autorisé à se connecter.");
+          resetBtn();
         }
 
       } catch (err) {
@@ -74,11 +81,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function showError(msg) {
+  function showError(msg, frenchMessage = msg) {
     if (loginError) {
-      loginError.textContent = msg;
+      loginError.textContent = document.documentElement.lang === "fr" ? frenchMessage : msg;
     } else {
-      alert(msg);
+      alert(document.documentElement.lang === "fr" ? frenchMessage : msg);
     }
   }
 

@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const { data: staff, error } = await supabaseClient.rpc("get_staff_context");
 
-  if (error || !staff || staff.role !== "staff" || !staff.is_active) {
+  if (error || !staff || staff.role !== "staff" || !staff.is_active || !staff.service_id) {
     await supabaseClient.auth.signOut();
     location.href = "staff-login.html";
     return;

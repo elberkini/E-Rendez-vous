@@ -231,3 +231,57 @@ test("admin database errors and staff role constraints are surfaced", async (t) 
   await waitForDom();
   assert.match(page.alerts.pop(), /يجب ربط الموظف بمصلحة/);
 });
+
+test("pending staff requests are escaped, approved with a required service, and removable", async (t) => {
+  const pendingRequest = {
+    id: "pending-1",
+    full_name: "<img src=x>",
+    email: "<svg onload=alert(1)>",
+    role: "staff",
+    is_active: false,
+    service_id: null,
+    created_at: "2026-12-18T10:00:00.000Z",
+  };
+  const { page, supabase } = setup(t, {
+    tables: {
+      services: [
+        service(),
+        service({ id: "direct", name: "Direct only", requires_booking: false }),
+      ],
+      staff: [
+        pendingRequest,
+        { id: "pending-2", full_name: "Waiting Agent", role: "staff", is_active: false, service_id: null },
+        staff({ id: "active-1", is_active: true }),
+      ],
+    },
+  });
+  const win = page.dom.window;
+
+  await page.get("refreshAll")();
+  page.get("renderPendingStaffTab")();
+  const tbody = win.document.getElementById("pendingStaffBody");
+  assert.equal(tbody.querySelectorAll("tr").length, 2);
+  assert.equal(tbody.querySelector("img, svg"), null);
+  assert.match(tbody.textContent, /<img src=x>/);
+  assert.match(tbody.textContent, /<svg onload=alert\(1\)>/);
+  assert.equal(tbody.querySelectorAll("option[value='direct']").length, 0);
+
+  const firstRow = tbody.querySelector("tr");
+  firstRow.querySelector("[data-approve-pending]").click();
+  assert.match(page.alerts.pop(), /اختيار مصلحة/);
+  assert.equal(supabase.calls.some((call) => call.table === "staff" && call.action === "update"), false);
+
+  firstRow.querySelector(".pending-service-select").value = "s1";
+  firstRow.querySelector("[data-approve-pending]").click();
+  await waitForDom();
+  const approval = supabase.calls.find((call) => call.table === "staff" && call.action === "update");
+  assert.equal(approval.values.is_active, true);
+  assert.equal(approval.values.service_id, "s1");
+  assert.equal(supabase.store.staff.find((row) => row.id === "pending-1").is_active, true);
+  assert.equal(tbody.querySelectorAll("tr").length, 1);
+
+  tbody.querySelector("[data-delete-pending]").click();
+  await waitForDom();
+  assert.equal(supabase.store.staff.some((row) => row.id === "pending-2"), false);
+  assert.match(tbody.textContent, /لا توجد طلبات تفعيل معلّقة/);
+});

@@ -51,7 +51,30 @@ test("login signs out when staff authorization is invalid or missing", async (t)
 
   context = { data: null, error: null };
   await submit({ preventDefault() {} });
-  assert.match(win.document.getElementById("loginError").textContent, /غير مسجل/);
+  assert.match(win.document.getElementById("loginError").textContent, /في انتظار التفعيل/);
+});
+
+test("inactive and unassigned staff are signed out and shown the pending message", async (t) => {
+  let context = { data: { role: "staff", is_active: false, service_id: null }, error: null };
+  const { page, supabase, submit } = await setup(t, {
+    rpc: {
+      get_staff_context: () => context,
+      signInWithPassword: async () => ({ data: { user: { id: "u" } }, error: null }),
+    },
+  });
+  const win = page.dom.window;
+  win.document.getElementById("email").value = "agent@example.test";
+  win.document.getElementById("password").value = "secret";
+
+  await submit({ preventDefault() {} });
+  assert.match(win.document.getElementById("loginError").textContent, /في انتظار التفعيل/);
+  assert.equal(supabase.calls.filter((call) => call.rpc === "signOut").length, 1);
+
+  context = { data: { role: "staff", is_active: true, service_id: null }, error: null };
+  win.document.documentElement.lang = "fr";
+  await submit({ preventDefault() {} });
+  assert.match(win.document.getElementById("loginError").textContent, /en attente d'activation/);
+  assert.equal(supabase.calls.filter((call) => call.rpc === "signOut").length, 2);
 });
 
 test("unexpected login failures are handled without leaving the button disabled", async (t) => {

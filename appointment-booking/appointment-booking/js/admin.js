@@ -61,6 +61,7 @@ function switchTab(tab) {
   if (tab === "services") renderServicesTab();
   if (tab === "slots") renderSlotsTab();
   if (tab === "staff") renderStaffTab();
+  if (tab === "pending") renderPendingStaffTab();
 }
 
 // ---------------------------------------------------------
@@ -330,6 +331,98 @@ function renderStaffTab() {
       renderStaffTab();
     })
   );
+}
+
+function renderPendingStaffTab() {
+  const tbody = document.getElementById("pendingStaffBody");
+  const bookingServices = servicesCache.filter((service) => service.requires_booking === true);
+  const pendingStaff = staffCache.filter((staff) => staff.role === "staff" && !staff.is_active);
+
+  if (pendingStaff.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">لا توجد طلبات تفعيل معلّقة.</div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = pendingStaff.map((staff) => {
+    const email = staff.email || staff.user_email || "—";
+    const createdAt = staff.created_at && !Number.isNaN(Date.parse(staff.created_at))
+      ? new Date(staff.created_at).toLocaleString(document.documentElement.lang === "fr" ? "fr-FR" : "ar-MA")
+      : "—";
+    const serviceOptions = bookingServices
+      .map((service) => `<option value="${escapeAttrAdmin(service.id)}">${escapeHtmlAdmin(service.name)}</option>`)
+      .join("");
+
+    return `
+      <tr>
+        <td>${escapeHtmlAdmin(staff.full_name)}</td>
+        <td>${escapeHtmlAdmin(email)}</td>
+        <td>${escapeHtmlAdmin(createdAt)}</td>
+        <td>
+          <select class="pending-service-select" aria-label="المصلحة">
+            <option value="">اختر المصلحة</option>
+            ${serviceOptions}
+          </select>
+        </td>
+        <td>
+          <div class="row-actions">
+            <button class="btn-mini" data-approve-pending>تفعيل</button>
+            <button class="btn-mini" data-delete-pending style="color:var(--danger)">رفض / حذف</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join("");
+
+  tbody.querySelectorAll("tr").forEach((row, index) => {
+    const pending = pendingStaff[index];
+    row.querySelector("[data-approve-pending]").addEventListener("click", () => {
+      approvePendingStaff(pending.id, row.querySelector(".pending-service-select").value);
+    });
+    row.querySelector("[data-delete-pending]").addEventListener("click", () => {
+      deletePendingStaff(pending.id);
+    });
+  });
+}
+
+async function approvePendingStaff(id, serviceId) {
+  if (!serviceId || !servicesCache.some((service) => service.id === serviceId && service.requires_booking === true)) {
+    return alert(adminLocalized("يرجى اختيار مصلحة تتطلب الحجز.", "Veuillez choisir un service qui nécessite une réservation."));
+  }
+
+  const { error } = await supabaseClient
+    .from("staff")
+    .update({ is_active: true, service_id: serviceId })
+    .eq("id", id);
+
+  if (error) {
+    console.error("Could not approve staff signup:", error);
+    return alert(adminLocalized("تعذر تفعيل الحساب. حاول مرة أخرى.", "Impossible d'activer le compte. Veuillez réessayer."));
+  }
+
+  await refreshAll();
+  renderPendingStaffTab();
+}
+
+async function deletePendingStaff(id) {
+  const confirmed = confirm(adminLocalized(
+    "هل تريد رفض هذا الطلب وحذف ملف الموظف؟",
+    "Refuser cette demande et supprimer le profil de l'agent ?",
+  ));
+  if (!confirmed) return;
+
+  const { data: deleted, error } = await supabaseClient.rpc("reject_pending_staff_signup", {
+    p_staff_id: id,
+  });
+  if (error || !deleted) {
+    console.error("Could not delete pending staff signup:", error || "Request is no longer pending.");
+    return alert(adminLocalized("تعذر حذف الطلب. حاول مرة أخرى.", "Impossible de supprimer la demande. Veuillez réessayer."));
+  }
+
+  await refreshAll();
+  renderPendingStaffTab();
+}
+
+function adminLocalized(arabic, french) {
+  return document.documentElement.lang === "fr" ? french : arabic;
 }
 
 function openStaffModal() {

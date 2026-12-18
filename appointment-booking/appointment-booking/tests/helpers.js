@@ -146,6 +146,13 @@ function createSupabase({ tables = {}, rpc = {}, queryResponder } = {}) {
         return typeof result === "function" ? result(args, store) : result || { data: null, error: null };
       },
       auth: {
+        async signUp(credentials) {
+          calls.push({ rpc: "signUp", credentials });
+          const result = rpc.signUp;
+          return typeof result === "function"
+            ? result(credentials)
+            : result || { data: { user: { id: "new-user" }, session: null }, error: null };
+        },
         async getSession() {
           return { data: { session: { user: { id: "test-user" } } } };
         },

@@ -17,9 +17,30 @@
     <h1 style="text-align:center">تسجيل حساب موظف جديد</h1>
     <p class="subtitle" style="text-align:center">بعد التسجيل، يجب على الإدارة تفعيل حسابك وربطه بمصلحتك.</p>
 
-    <div id="signupDisabledMessage" class="alert alert-warning">
-      إنشاء حسابات الموظفين متاح للإدارة المخولة فقط. يرجى التواصل مع السوبر أدمين.
-    </div>
+    <form id="signupForm" novalidate>
+      <div class="field">
+        <label for="signupName">الاسم الكامل</label>
+        <input id="signupName" name="full_name" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+      </div>
+      <div class="field">
+        <label for="signupEmail">البريد الإلكتروني</label>
+        <input id="signupEmail" name="email" type="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="signupPassword">كلمة السر (8 أحرف على الأقل)</label>
+        <input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="signupPasswordConfirm">تأكيد كلمة السر</label>
+        <input id="signupPasswordConfirm" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div id="signupMessage" class="alert" role="status" aria-live="polite" hidden></div>
+      <button class="btn btn-primary btn-block" id="signupBtn" type="submit">إنشاء الحساب</button>
+    </form>
+
+    <p class="subtitle" style="text-align:center;margin-top:18px">
+      لديك حساب؟ <a href="staff-login.html">تسجيل الدخول</a>
+    </p>
   </div>
 </main>
 

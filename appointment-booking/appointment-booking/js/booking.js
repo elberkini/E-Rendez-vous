@@ -185,7 +185,7 @@ function showSlotsError(error) {
   ) {
     messageKey = "rpcMissing";
   } else if (
-    error.name === "TypeError"
+    errorInfo.name === "TypeError"
     || /NETWORK|FETCH|LOAD FAILED|OFFLINE/i.test(combined)
   ) {
     messageKey = "network";
@@ -264,7 +264,7 @@ async function submitBooking() {
       loadSlotsForDate();
     } else {
       showError("تعذر إتمام الحجز. حاول مرة أخرى.");
-      console.error(error);
+      console.error("Erreur book_appointment:", error.message, error.code, error.details, error.hint);
     }
     return;
   }
@@ -274,11 +274,13 @@ async function submitBooking() {
     return;
   }
 
+  // Le hash (#) n'est pas perdu lors des redirections « clean URLs »
+  // et n'est jamais envoyé au serveur (le secret reste hors des logs).
   const params = new URLSearchParams({
     ticket: ticket.ticket_number,
     secret: ticket.ticket_secret,
   });
-  location.href = `ticket.html?${params.toString()}`;
+  location.href = `ticket.html#${params.toString()}`;
 }
 
 function showError(msg) {
@@ -290,4 +292,3 @@ function escapeHtmlBooking(value) {
   div.textContent = String(value ?? "");
   return div.innerHTML;
 }
-

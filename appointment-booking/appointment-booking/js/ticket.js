@@ -17,7 +17,9 @@ const STATUS_LABELS = {
 document.addEventListener("DOMContentLoaded", loadTicket);
 
 async function loadTicket() {
-  const params = new URLSearchParams(location.search);
+  // Le hash (#ticket=...&secret=...) survit aux redirections « clean URLs ».
+  // Repli sur la query string (?ticket=...) pour les anciens liens.
+  const params = new URLSearchParams(location.hash.slice(1) || location.search);
   const ticketNumber = params.get("ticket");
   const ticketSecret = params.get("secret");
   const wrap = document.getElementById("ticketWrap");
@@ -43,10 +45,10 @@ async function loadTicket() {
 function renderTicket(b) {
   const wrap = document.getElementById("ticketWrap");
   const date = new Date(b.appt_date + "T00:00:00");
-const day = String(date.getDate()).padStart(2, "0");
-const month = String(date.getMonth() + 1).padStart(2, "0");
-const dateLabel = `${day}/${month}/${date.getFullYear()}`;  
-const timeLabel = b.time_slot.slice(0, 5);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const dateLabel = `${day}/${month}/${date.getFullYear()}`;
+  const timeLabel = b.time_slot.slice(0, 5);
   const maskedCin = b.masked_cin;
   const status = STATUS_LABELS[b.status] || STATUS_LABELS.confirmed;
 

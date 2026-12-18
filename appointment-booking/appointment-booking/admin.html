@@ -33,6 +33,7 @@
     <button class="tab-btn" data-tab="services">المصالح</button>
     <button class="tab-btn" data-tab="slots">الأوقات والسعة</button>
     <button class="tab-btn" data-tab="staff">الموظفون</button>
+    <button class="tab-btn" data-tab="pending">طلبات التفعيل</button>
   </div>
 
   <!-- STATS -->
@@ -82,6 +83,16 @@
     <table class="data-table">
       <thead><tr><th>الاسم</th><th>الدور</th><th>المصلحة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
       <tbody id="staffBody"></tbody>
+    </table>
+  </section>
+
+  <!-- PENDING STAFF APPROVALS -->
+  <section class="tab-panel" data-panel="pending" style="display:none">
+    <table class="data-table">
+      <thead>
+        <tr><th>الاسم</th><th>البريد الإلكتروني</th><th>تاريخ الإنشاء</th><th>المصلحة</th><th>إجراء</th></tr>
+      </thead>
+      <tbody id="pendingStaffBody"></tbody>
     </table>
   </section>
 </main>

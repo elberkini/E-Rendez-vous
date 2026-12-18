@@ -21,14 +21,14 @@ test("Supabase client initializes with the configured auth options", (t) => {
   assert.equal(config.options.auth.detectSessionInUrl, true);
 });
 
-test("staff signup is disabled and the notice is revealed", async (t) => {
+test("staff signup page exposes the self-service form", async (t) => {
   const page = createPage("staff-signup.html");
   t.after(() => page.close());
   page.loadScript("staff-signup.js");
   await page.runReady();
 
-  assert.equal(page.dom.window.document.getElementById("signupForm"), null);
-  assert.equal(page.dom.window.document.getElementById("signupDisabledMessage").style.display, "block");
+  assert.ok(page.dom.window.document.getElementById("signupForm"));
+  assert.ok(page.dom.window.document.getElementById("signupPasswordConfirm"));
 });
 
 test("language selector translates current and dynamically inserted content", async (t) => {

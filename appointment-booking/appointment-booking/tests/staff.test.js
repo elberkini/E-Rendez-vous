@@ -79,3 +79,17 @@ test("staff booking load errors preserve the current table and are logged", asyn
   await page.get("loadBookings")();
   assert.match(page.dom.window.document.getElementById("bookingsBody").textContent, /Existing/);
 });
+
+test("active staff without an assigned service cannot initialize the staff page", async (t) => {
+  const page = createPage("staff.html");
+  t.after(() => page.close());
+  const supabase = useSupabase(page, {
+    rpc: { get_staff_context: { data: { role: "staff", is_active: true, service_id: null }, error: null } },
+  });
+  page.loadScript("staff.js");
+
+  await page.runReady();
+
+  assert.equal(supabase.calls.some((call) => call.rpc === "signOut"), true);
+  assert.equal(supabase.calls.some((call) => call.rpc === "get_staff_bookings_today"), false);
+});
