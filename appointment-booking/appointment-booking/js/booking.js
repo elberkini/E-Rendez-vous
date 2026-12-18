@@ -3,6 +3,7 @@
 // =========================================================
 
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let services = [];
 let currentService = null;
 let currentSlots = [];
@@ -90,20 +91,35 @@ function onDateChange() {
 }
 
 async function loadSlotsForDate() {
-  els.slotsGrid.innerHTML = `<p style="grid-column:1/-1;color:var(--muted)">جاري التحقق من الأوقات المتاحة...</p>`;
-  els.slotsWrap.style.display = "block";
   const dateStr = els.dateInput.value;
-  console.log("1. جاري طلب slots لـ service_id:", currentService.id);
-  const { data: slots, error: slotsErr } = await supabaseClient.rpc("get_available_slots", {
-    p_service_id: currentService.id,
-    p_date: dateStr,
-  });
-  if (slotsErr) {
-    console.error("خطأ slots:", slotsErr);
-    els.slotsGrid.innerHTML = `<p style="grid-column:1/-1;color:var(--danger)">تعذر تحميل الأوقات (slots).</p>`;
+  const serviceId = currentService?.id;
+
+  if (!isValidIsoDate(dateStr)) {
+    showSlotsError("INVALID_DATE");
     return;
   }
-  console.log("2. تم جلب slots بنجاح:", slots);
+  if (!UUID_PATTERN.test(String(serviceId || ""))) {
+    showSlotsError("SERVICE_NOT_AVAILABLE");
+    return;
+  }
+
+  els.slotsGrid.innerHTML = `<p style="grid-column:1/-1;color:var(--muted)">جاري التحقق من الأوقات المتاحة...</p>`;
+  els.slotsWrap.style.display = "block";
+  let slots;
+  try {
+    const result = await supabaseClient.rpc("get_available_slots", {
+      p_service_id: serviceId,
+      p_date: dateStr,
+    });
+    slots = result.data;
+    if (result.error) {
+      showSlotsError(result.error);
+      return;
+    }
+  } catch (error) {
+    showSlotsError(error);
+    return;
+  }
 
   currentSlots = (slots || []).map((s) => ({
     time: s.slot_time.slice(0, 5),
@@ -113,6 +129,72 @@ async function loadSlotsForDate() {
   }));
 
   renderSlots();
+}
+
+function isValidIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function showSlotsError(error) {
+  const errorInfo = typeof error === "string" ? { message: error } : error || {};
+  const message = errorInfo.message || "";
+  const details = errorInfo.details || "";
+  const hint = errorInfo.hint || "";
+  const errorCode = errorInfo.code || "";
+  const combined = `${message} ${details} ${hint} ${errorCode}`.toUpperCase();
+  const isFrench = document.documentElement.lang === "fr";
+  const messages = isFrench
+    ? {
+        closed: "Ce jour est fermé pour ce service. Veuillez choisir une autre date.",
+        invalidDate: "La date est invalide ou déjà passée. Veuillez choisir une autre date.",
+        unavailable: "Ce service n’est pas disponible pour la réservation. Veuillez en choisir un autre.",
+        rpcMissing: "Impossible de charger les créneaux : la fonction Supabase est introuvable. Vérifiez le schéma et actualisez le cache PostgREST.",
+        network: "Impossible de contacter Supabase. Vérifiez votre connexion Internet puis réessayez.",
+        unknown: "Une erreur est survenue lors du chargement des créneaux. Veuillez réessayer.",
+      }
+    : {
+        closed: "هذا اليوم مغلق لهذه المصلحة. يرجى اختيار يوم آخر.",
+        invalidDate: "التاريخ غير صالح أو مضى. يرجى اختيار تاريخ آخر.",
+        unavailable: "هذه المصلحة غير متاحة للحجز. يرجى اختيار مصلحة أخرى.",
+        rpcMissing: "تعذر تحميل الأوقات: دالة Supabase غير موجودة. تحقق من بنية قاعدة البيانات وحدّث ذاكرة PostgREST.",
+        network: "تعذر الاتصال بـ Supabase. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.",
+        unknown: "حدث خطأ أثناء تحميل الأوقات. يرجى المحاولة مرة أخرى.",
+      };
+
+  console.error("Erreur get_available_slots:", {
+    message: errorInfo.message || null,
+    code: errorInfo.code || null,
+    details: errorInfo.details || null,
+    hint: errorInfo.hint || null,
+  });
+
+  let messageKey = "unknown";
+  if (combined.includes("CLOSED_DAY")) {
+    messageKey = "closed";
+  } else if (combined.includes("INVALID_DATE") || combined.includes("INVALID_REQUEST")) {
+    messageKey = "invalidDate";
+  } else if (combined.includes("SERVICE_NOT_AVAILABLE")) {
+    messageKey = "unavailable";
+  } else if (
+    combined.includes("PGRST202")
+    || combined.includes("PGRST204")
+    || combined.includes("SCHEMA CACHE")
+    || errorInfo.status === 404
+  ) {
+    messageKey = "rpcMissing";
+  } else if (
+    error.name === "TypeError"
+    || /NETWORK|FETCH|LOAD FAILED|OFFLINE/i.test(combined)
+  ) {
+    messageKey = "network";
+  }
+
+  currentSlots = [];
+  selectedTime = null;
+  els.slotsWrap.style.display = "block";
+  els.slotsGrid.innerHTML = `<p style="grid-column:1/-1;color:var(--danger)">${messages[messageKey]}</p>`;
 }
 
 function renderSlots() {

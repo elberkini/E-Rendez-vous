@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createPage, useSupabase } = require("./helpers");
 
+const serviceId = "11111111-1111-4111-8111-111111111111";
+
 async function setup(t, options = {}) {
   const page = createPage("booking.html");
   t.after(() => page.close());
@@ -14,7 +16,7 @@ async function setup(t, options = {}) {
 test("service selection, work-day validation, slot loading, and slot selection work", async (t) => {
   const { page, supabase } = await setup(t, {
     tables: {
-      services: [{ id: "s1", name: "Registry", is_active: true, requires_booking: true }],
+      services: [{ id: serviceId, name: "Registry", is_active: true, requires_booking: true }],
     },
     rpc: {
       get_available_slots: {
@@ -27,10 +29,10 @@ test("service selection, work-day validation, slot loading, and slot selection w
     },
   });
   const win = page.dom.window;
-  const service = { id: "s1", work_days: { mon: true } };
+  const service = { id: serviceId, work_days: { mon: true } };
   page.set("services", [service]);
   page.set("currentService", service);
-  win.document.getElementById("serviceSelect").value = "s1";
+  win.document.getElementById("serviceSelect").value = serviceId;
   win.document.getElementById("dateInput").value = "2026-12-20";
 
   page.get("onServiceChange")();
@@ -39,10 +41,15 @@ test("service selection, work-day validation, slot loading, and slot selection w
   page.get("onDateChange")();
   assert.match(win.document.getElementById("dateHint").textContent, /عطلة/);
 
-  page.set("currentService", { id: "s1", work_days: { sun: true } });
+  page.set("currentService", { id: serviceId, work_days: { sun: true } });
   page.get("onDateChange")();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(supabase.calls.some((call) => call.rpc === "get_available_slots"), true);
+  const rpcCall = supabase.calls.find((call) => call.rpc === "get_available_slots");
+  assert.ok(rpcCall);
+  assert.deepEqual({ ...rpcCall.args }, {
+    p_service_id: serviceId,
+    p_date: "2026-12-20",
+  });
   assert.equal(win.document.querySelectorAll(".slot-btn").length, 2);
   assert.equal(win.document.querySelectorAll(".slot-btn[disabled]").length, 1);
   win.document.querySelector(".slot-btn:not([disabled])").click();
@@ -53,7 +60,7 @@ test("service loading and slot requests display success, empty and error states"
   let slotError = false;
   const { page } = await setup(t, {
     tables: {
-      services: [{ id: "s1", name: "État civil", is_active: true, requires_booking: true }],
+      services: [{ id: serviceId, name: "État civil", is_active: true, requires_booking: true }],
     },
     rpc: {
       get_available_slots: () => slotError
@@ -65,17 +72,58 @@ test("service loading and slot requests display success, empty and error states"
 
   await page.get("loadServicesIntoSelect")();
   assert.match(win.document.getElementById("serviceSelect").innerHTML, /État civil/);
-  page.set("currentService", { id: "s1", work_days: { sun: true } });
+  page.set("currentService", { id: serviceId, work_days: { sun: true } });
   win.document.getElementById("dateInput").value = "2026-12-20";
   await page.get("loadSlotsForDate")();
   assert.match(win.document.getElementById("slotsGrid").textContent, /لا توجد أوقات/);
 
   slotError = true;
   await page.get("loadSlotsForDate")();
-  assert.match(win.document.getElementById("slotsGrid").textContent, /تعذر تحميل الأوقات/);
+  assert.match(win.document.getElementById("slotsGrid").textContent, /تعذر الاتصال بـ Supabase/);
   page.set("currentSlots", []);
   page.get("renderSlots")();
   assert.match(win.document.getElementById("slotsGrid").textContent, /لا توجد أوقات/);
+});
+
+test("slot RPC errors explain closed days, invalid dates, unavailable services, and missing RPCs", async (t) => {
+  const { page, supabase } = await setup(t, {
+    rpc: {
+      get_available_slots: {
+        data: null,
+        error: { code: "P0001", message: "CLOSED_DAY", details: "closed", hint: "choose another day" },
+      },
+    },
+  });
+  const win = page.dom.window;
+  win.document.getElementById("dateInput").value = "2026-12-20";
+  page.set("currentService", { id: serviceId });
+
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /مغلق/);
+
+  supabase.client.rpc = async () => ({ data: null, error: { code: "P0001", message: "INVALID_DATE" } });
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /التاريخ غير صالح/);
+
+  supabase.client.rpc = async () => ({ data: null, error: { code: "P0001", message: "SERVICE_NOT_AVAILABLE" } });
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /غير متاحة للحجز/);
+
+  win.document.documentElement.lang = "fr";
+  supabase.client.rpc = async () => ({ data: null, error: { code: "PGRST202", message: "schema cache miss", status: 404 } });
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /fonction Supabase est introuvable/);
+
+  const callsBeforeInvalid = supabase.calls.length;
+  win.document.getElementById("dateInput").value = "2026-02-30";
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /date est invalide/);
+  assert.equal(supabase.calls.length, callsBeforeInvalid);
+
+  win.document.getElementById("dateInput").value = "2026-12-20";
+  page.set("currentService", { id: "not-a-uuid" });
+  await page.get("loadSlotsForDate")();
+  assert.match(win.document.getElementById("slotsGrid").textContent, /service n’est pas disponible/);
 });
 
 test("booking validation rejects missing and invalid fields before making a request", async (t) => {
@@ -117,7 +165,7 @@ test("booking submission reports slot-full and request failures and restores the
   let response = { data: null, error: { message: "SLOT_FULL" } };
   const { page, supabase } = await setup(t, { rpc: { book_appointment: () => response } });
   const win = page.dom.window;
-  page.set("currentService", { id: "s1" });
+  page.set("currentService", { id: serviceId });
   page.set("selectedTime", "09:00");
   win.document.getElementById("fullName").value = "Amina Test";
   win.document.getElementById("cin").value = "AB12345";
